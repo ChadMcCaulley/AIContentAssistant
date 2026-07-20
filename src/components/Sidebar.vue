@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, watch, onUnmounted } from 'vue'
+import { computed, ref, watch, onUnmounted } from 'vue'
 import type { ContentMode, ContentTemplate } from '../types'
+import ConfirmDialog from './ConfirmDialog.vue'
 
 const props = defineProps<{
   mode: ContentMode
@@ -20,6 +21,8 @@ const emit = defineEmits<{
   (e: 'export'): void
 }>()
 
+const showClearConfirm = ref(false)
+
 const chatTemplate = computed(() =>
   props.templates.find((t) => t.id === 'chat'),
 )
@@ -33,14 +36,12 @@ function selectMode(mode: ContentMode) {
 }
 
 function onClear() {
-  if (
-    confirm(
-      'Clear the conversation history? This cannot be undone.',
-    )
-  ) {
-    emit('clear')
-    emit('update:open', false)
-  }
+  showClearConfirm.value = true
+}
+
+function confirmClear() {
+  emit('clear')
+  emit('update:open', false)
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -193,4 +194,14 @@ onUnmounted(() => {
       </button>
     </div>
   </aside>
+
+  <ConfirmDialog
+    v-model:open="showClearConfirm"
+    title="Clear conversation?"
+    message="This removes all messages in the current chat. This cannot be undone."
+    confirm-label="Clear conversation"
+    cancel-label="Keep messages"
+    danger
+    @confirm="confirmClear"
+  />
 </template>
