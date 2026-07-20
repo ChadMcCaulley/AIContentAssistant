@@ -1,11 +1,36 @@
 export type Role = 'system' | 'user' | 'assistant'
 
+export interface Attachment {
+  id: string
+  name: string
+  mime: string
+  size: number
+  kind: 'image' | 'text' | 'file'
+  /** data URL for images; full text for text files */
+  data: string
+  previewUrl?: string
+}
+
 export interface Message {
   id: string
   role: Role
   content: string
   timestamp: number
   isStreaming?: boolean
+  /** User-message attachments (previews; large data may be dropped from history persistence) */
+  attachments?: Attachment[]
+}
+
+/** OpenAI-compatible chat message content (string or multimodal parts) */
+export type ChatContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } }
+
+export type ChatMessageContent = string | ChatContentPart[]
+
+export interface ChatApiMessage {
+  role: string
+  content: ChatMessageContent
 }
 
 export type ProviderId = 'groq' | 'openrouter' | 'openai' | 'custom'

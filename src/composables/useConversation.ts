@@ -4,6 +4,8 @@ import type {
   ContentMode,
   ContentTemplate,
   ProviderConfig,
+  Attachment,
+  ChatApiMessage,
 } from '../types'
 import { CONTENT_TEMPLATES, PROVIDER_PRESETS } from '../data/templates'
 import { useLLM, LLMError } from './useLLM'
@@ -13,20 +15,48 @@ import {
   messagesToMarkdown,
 } from '../utils/export'
 import { burstConfetti } from '../utils/confetti'
+import { buildUserPayload } from '../utils/attachments'
+import { hasDemoKey } from '../config/demo'
 
 const HISTORY_KEY = 'aca:messages'
 const MODE_KEY = 'aca:mode'
 const FIRST_SUCCESS_KEY = 'aca:firstSuccessSeen'
+
+/** Persist lighter history — strip large image payloads */
+function serializeMessages(list: Message[]): Message[] {
+  return list
+    .filter((m) => !m.isStreaming)
+    .slice(-40)
+    .map((m) => {
+      if (!m.attachments?.length) return m
+      return {
+        ...m,
+        attachments: m.attachments.map((a) =>
+          a.kind === 'image'
+            ? {
+                ...a,
+                data: '',
+                previewUrl: a.previewUrl?.startsWith('data:')
+                  ? undefined
+                  : a.previewUrl,
+              }
+            : a.kind === 'text'
+              ? { ...a, data: a.data.slice(0, 2000) }
+              : a,
+        ),
+      }
+    })
+}
 
 export function useConversation() {
   const messages = ref<Message[]>([])
   const currentMode = ref<ContentMode>(loadMode())
   const input = ref('')
   const isStreaming = ref(false)
-  /** Suggested lighter model after a 429 */
   const rateLimitFallback = ref<{ id: string; label: string } | null>(null)
-  /** True once after the user's first successful reply this browser */
   const justUnlocked = ref(false)
+  /** When true, UI should open settings (send blocked for missing key) */
+  const needsApiKeySetup = ref(false)
 
   const {
     isLoading,
@@ -34,6 +64,9 @@ export function useConversation() {
     chatCompletion,
     stop,
     getApiKey,
+    getStoredApiKey,
+    isUsingDemoKey,
+    hasDemoKey: demoAvailable,
     setApiKey,
     getProviderId,
     setProviderId,
@@ -47,6 +80,13 @@ export function useConversation() {
   const selectedModel = ref(getModel())
   const customBaseURL = ref(getBaseURL())
   const apiKeyPresent = ref(Boolean(getApiKey()))
+  const usingDemoKey = ref(isUsingDemoKey())
+
+  function refreshKeyState() {
+    apiKeyPresent.value = Boolean(getApiKey())
+    usingDemoKey.value = isUsingDemoKey()
+    needsApiKeySetup.value = false
+  }
 
   const currentTemplate = computed<ContentTemplate>(
     () =>
@@ -112,8 +152,7 @@ export function useConversation() {
   watch(
     messages,
     (val) => {
-      const toSave = val.filter((m) => !m.isStreaming).slice(-40)
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(toSave))
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(serializeMessages(val)))
     },
     { deep: true },
   )
@@ -130,6 +169,7 @@ export function useConversation() {
     role: Message['role'],
     content: string,
     streaming = false,
+    attachments?: Attachment[],
   ): Message {
     const msg: Message = {
       id: uid(),
@@ -137,6 +177,7 @@ export function useConversation() {
       content,
       timestamp: Date.now(),
       isStreaming: streaming,
+      attachments,
     }
     messages.value.push(msg)
     return msg
@@ -156,37 +197,52 @@ export function useConversation() {
     }
   }
 
-  async function send(overrideText?: string) {
+  function toApiHistoryMessage(m: Message): ChatApiMessage {
+    // History may lack image bytes after reload — send text only
+    return { role: m.role, content: m.content }
+  }
+
+  async function send(
+    overrideText?: string,
+    attachments: Attachment[] = [],
+  ) {
     const text = (overrideText ?? input.value).trim()
-    if (!text || isLoading.value) return
+    if ((!text && !attachments.length) || isLoading.value) return
 
     const provider = currentProvider.value
     const apiKey = getApiKey()
     const needsKey = provider.requiresApiKey !== false
 
     if (needsKey && !apiKey) {
-      error.value = 'Please add your API key in Settings first.'
+      error.value =
+        'An API key is required to chat. Open Settings and paste a free Groq key (or enable the shared demo key via VITE_DEMO_API_KEY).'
+      needsApiKeySetup.value = true
       return
     }
 
     if (!provider.baseURL?.trim()) {
       error.value =
         'Please set a provider base URL in Settings (or pick a built-in provider).'
+      needsApiKeySetup.value = true
       return
     }
 
     const model = selectedModel.value || provider.defaultModel
     if (!model?.trim()) {
       error.value = 'Please choose a model in Settings.'
+      needsApiKeySetup.value = true
       return
     }
 
     rateLimitFallback.value = null
-    addMessage('user', text)
+    needsApiKeySetup.value = false
+
+    const { displayContent, apiContent } = buildUserPayload(text, attachments)
+    addMessage('user', displayContent, false, attachments.length ? attachments : undefined)
     if (!overrideText) input.value = ''
 
     const template = currentTemplate.value
-    const llmMessages: { role: string; content: string }[] = []
+    const llmMessages: ChatApiMessage[] = []
 
     if (template.systemPrompt) {
       llmMessages.push({ role: 'system', content: template.systemPrompt })
@@ -194,12 +250,15 @@ export function useConversation() {
 
     if (currentMode.value === 'chat' || currentMode.value === 'custom') {
       const history = messages.value
+        .filter((m) => !m.isStreaming && m.id)
+        .slice(0, -1) // exclude the user message we just added — re-add with multimodal
         .filter((m) => !m.isStreaming)
-        .slice(-18)
-        .map((m) => ({ role: m.role, content: m.content }))
+        .slice(-16)
+        .map(toApiHistoryMessage)
       llmMessages.push(...history)
+      llmMessages.push({ role: 'user', content: apiContent })
     } else {
-      llmMessages.push({ role: 'user', content: text })
+      llmMessages.push({ role: 'user', content: apiContent })
     }
 
     const assistant = addMessage('assistant', '', true)
@@ -261,6 +320,9 @@ export function useConversation() {
       if (status === 429 || isRateLimitError(msg)) {
         rateLimitFallback.value = getFallbackModel(model)
       }
+      if (status === 401) {
+        needsApiKeySetup.value = true
+      }
     } finally {
       const idx = messages.value.findIndex((m) => m.id === assistant.id)
       if (idx !== -1) {
@@ -294,8 +356,9 @@ export function useConversation() {
     const last = messages.value[messages.value.length - 1]
     if (last && last.role === 'user') {
       const content = last.content
+      const atts = last.attachments
       messages.value.pop()
-      send(content)
+      send(content, atts || [])
     }
   }
 
@@ -312,7 +375,7 @@ export function useConversation() {
     selectedProviderId.value = payload.providerId
     selectedModel.value = payload.model
     customBaseURL.value = payload.baseURL
-    apiKeyPresent.value = Boolean(payload.apiKey.trim())
+    refreshKeyState()
     rateLimitFallback.value = null
   }
 
@@ -336,6 +399,7 @@ export function useConversation() {
   }
 
   loadHistory()
+  refreshKeyState()
 
   return {
     messages,
@@ -353,6 +417,9 @@ export function useConversation() {
     hasMessages,
     rateLimitFallback,
     justUnlocked,
+    usingDemoKey,
+    needsApiKeySetup,
+    demoAvailable: demoAvailable || hasDemoKey,
     CONTENT_TEMPLATES,
     PROVIDER_PRESETS,
     send,
@@ -361,6 +428,7 @@ export function useConversation() {
     regenerate,
     saveSettings,
     getApiKey,
+    getStoredApiKey,
     clearError,
     switchToFallbackModel,
     exportMarkdown,

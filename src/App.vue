@@ -10,7 +10,8 @@ import Toast from './components/Toast.vue'
 import { useConversation } from './composables/useConversation'
 import { useTheme } from './composables/useTheme'
 import { copyToClipboard } from './utils/clipboard'
-import type { ContentMode } from './types'
+import type { Attachment, ContentMode } from './types'
+import { DEMO_NOTICE } from './config/demo'
 
 const {
   messages,
@@ -27,6 +28,8 @@ const {
   hasMessages,
   rateLimitFallback,
   justUnlocked,
+  usingDemoKey,
+  needsApiKeySetup,
   CONTENT_TEMPLATES,
   PROVIDER_PRESETS,
   send,
@@ -34,7 +37,7 @@ const {
   clearHistory,
   regenerate,
   saveSettings,
-  getApiKey,
+  getStoredApiKey,
   clearError,
   switchToFallbackModel,
   exportMarkdown,
@@ -46,6 +49,9 @@ const isSettingsOpen = ref(false)
 const isSidebarOpen = ref(false)
 const inputDraft = ref('')
 const toastMessage = ref<string | null>(null)
+const dismissDemoBanner = ref(
+  localStorage.getItem('aca:dismissDemoBanner') === '1',
+)
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 const inputPlaceholder = computed(
@@ -58,8 +64,13 @@ const connectionLabel = computed(() => {
   const name = currentProvider.value.name
   const model = selectedModel.value || currentProvider.value.defaultModel || ''
   const shortModel = model.length > 22 ? model.slice(0, 20) + '…' : model
+  if (usingDemoKey.value) {
+    return shortModel ? `Demo · ${shortModel}` : 'Demo key'
+  }
   return shortModel ? `${name} · ${shortModel}` : name
 })
+
+const requiresSetup = computed(() => !isConfigured.value)
 
 function showToast(msg: string) {
   toastMessage.value = msg
@@ -73,6 +84,10 @@ watch(justUnlocked, (v) => {
   if (v) {
     showToast('First reply unlocked — try Share or Export as Markdown')
   }
+})
+
+watch(needsApiKeySetup, (v) => {
+  if (v) isSettingsOpen.value = true
 })
 
 async function handleCopy(content: string) {
@@ -90,10 +105,25 @@ function useExample(text: string) {
 
 function handleSaveSettings(payload: Parameters<typeof saveSettings>[0]) {
   saveSettings(payload)
-  showToast('Provider connected')
+  showToast(
+    payload.apiKey.trim()
+      ? 'Your API key is saved — ready to chat'
+      : usingDemoKey.value || !payload.apiKey.trim()
+        ? 'Connected (demo key if configured)'
+        : 'Provider connected',
+  )
+}
+
+function handleSend(text: string, attachments: Attachment[] = []) {
+  send(text, attachments)
 }
 
 function handleSendPrompt(text: string) {
+  if (requiresSetup.value) {
+    openSettings()
+    showToast('Add an API key in Settings first')
+    return
+  }
   send(text)
 }
 
@@ -114,6 +144,11 @@ function handleFallback() {
   const label = rateLimitFallback.value?.label
   switchToFallbackModel()
   showToast(label ? `Switched to ${label}` : 'Switched to a lighter model')
+}
+
+function closeDemoBanner() {
+  dismissDemoBanner.value = true
+  localStorage.setItem('aca:dismissDemoBanner', '1')
 }
 </script>
 
@@ -151,6 +186,30 @@ function handleFallback() {
         :templates="CONTENT_TEMPLATES"
         @update:mode="currentMode = $event"
       />
+
+      <!-- Demo key encouragement -->
+      <div
+        v-if="usingDemoKey && !dismissDemoBanner"
+        class="flex flex-col gap-2 border-b border-brand/25 bg-brand-soft px-4 py-2 text-sm text-ink sm:flex-row sm:items-center sm:justify-between"
+      >
+        <span class="min-w-0 text-xs sm:text-sm">{{ DEMO_NOTICE }}</span>
+        <div class="flex shrink-0 items-center gap-3">
+          <button
+            type="button"
+            class="text-xs font-semibold text-brand underline"
+            @click="openSettings"
+          >
+            Use my own key
+          </button>
+          <button
+            type="button"
+            class="text-xs text-ink-muted underline"
+            @click="closeDemoBanner"
+          >
+            Dismiss
+          </button>
+        </div>
+      </div>
 
       <div
         v-if="error"
@@ -198,10 +257,12 @@ function handleFallback() {
         :placeholder="inputPlaceholder"
         :disabled="false"
         :draft="inputDraft"
-        @send="send"
+        :requires-setup="requiresSetup"
+        @send="handleSend"
         @stop="stop"
         @update:draft="inputDraft = $event"
         @toast="showToast"
+        @open-settings="openSettings"
       />
     </div>
 
@@ -211,7 +272,8 @@ function handleFallback() {
       :current-provider-id="selectedProviderId"
       :current-model="selectedModel"
       :current-base-url="customBaseURL"
-      :api-key="getApiKey()"
+      :api-key="getStoredApiKey()"
+      :using-demo-key="usingDemoKey"
       @update:open="isSettingsOpen = $event"
       @save="handleSaveSettings"
     />

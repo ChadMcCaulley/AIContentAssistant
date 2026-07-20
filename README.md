@@ -19,27 +19,33 @@ Open the URL Vite prints (usually `http://localhost:5173`).
 
 ### Make AI chat actually work
 
-You need **one** of the following. Nothing else is required on the server/dev machine beyond Node for the Vite app.
+**An API key is required** for cloud providers (Groq, OpenRouter, OpenAI). Without one, the composer blocks send and Settings explains what to do.
 
 | Option | What you need | Notes |
 |--------|----------------|--------|
-| **Groq (recommended)** | Free API key from [console.groq.com/keys](https://console.groq.com/keys) | Fast, CORS-friendly, good free tier |
-| **OpenRouter** | Key from [openrouter.ai/keys](https://openrouter.ai/keys) | Prefer models marked free |
-| **OpenAI** | Platform API key | Browser CORS may block direct calls; better behind a proxy |
-| **Local (Ollama / LM Studio)** | App running + model pulled | No key; may need CORS config |
+| **Shared demo key (optional)** | `VITE_DEMO_API_KEY` in `.env.local` | Lets visitors try immediately; they are prompted to swap in their own free key |
+| **Groq (recommended)** | Free key from [console.groq.com/keys](https://console.groq.com/keys) | Fast, CORS-friendly |
+| **OpenRouter** | [openrouter.ai/keys](https://openrouter.ai/keys) | Prefer free models |
+| **OpenAI** | Platform key | CORS may block browser calls |
+| **Local (Ollama / LM Studio)** | App + model | Key optional |
 
-**In the UI:**
+**Enable a demo key (you as the host):**
 
-1. Click **Settings**
-2. Pick a provider (or **Custom OpenAI-compatible** + a quick preset)
-3. Paste key if required → **Save & connect**
-4. Send a message
+```bash
+cp .env.example .env.local
+# edit .env.local — set VITE_DEMO_API_KEY=gsk_...
+npm run dev
+```
 
-**You do not need:**
+Use a **low-limit free key** you are willing to share for demos. Rotate it if abused. Prefer visitors using their own keys long-term.
 
-- Environment variables for chat (keys are entered in the UI)
-- A separate API server
-- Database or auth
+**In the UI (visitors):**
+
+1. If a demo key is configured, chat works immediately — banner encourages replacing it  
+2. Otherwise: **Settings** → pick Groq → paste free key → **Save & connect**  
+3. Optional: attach images/text files from the paperclip control  
+
+**You do not need** a backend or database for chat.
 
 ---
 
@@ -103,6 +109,8 @@ If a provider blocks browser CORS in production, keep Groq/OpenRouter (CORS-frie
 |---------|--------|
 | Export conversation as `.md` | Sidebar → **Export as Markdown** |
 | Share reply (copy / X / LinkedIn) | Hover assistant message → **Share** |
+| Attach images / text files | Paperclip, paste, or drag-and-drop on composer |
+| Demo API key + “use your own” | `.env.local` + Settings / banner |
 | Offline sample gallery | Empty state cards |
 | Rate-limit recovery | On 429 → **Switch to lighter model** |
 | First-success confetti + toast | First completed reply (once per browser) |

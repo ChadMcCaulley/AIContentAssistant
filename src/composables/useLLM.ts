@@ -1,5 +1,13 @@
 import { ref } from 'vue'
 import { PROVIDER_PRESETS } from '../data/templates'
+import {
+  DEMO_API_KEY,
+  DEMO_PROVIDER_ID,
+  DEMO_MODEL,
+  DEMO_BASE_URL,
+  hasDemoKey,
+} from '../config/demo'
+import type { ChatApiMessage } from '../types'
 
 const API_KEY_KEY = 'aca:apiKey'
 const PROVIDER_KEY = 'aca:providerId'
@@ -20,21 +28,33 @@ export function useLLM() {
   const error = ref<string | null>(null)
   let controller: AbortController | null = null
 
-  const getApiKey = () => localStorage.getItem(API_KEY_KEY) || ''
+  /** User-provided key only (localStorage) */
+  const getStoredApiKey = () => localStorage.getItem(API_KEY_KEY) || ''
+
+  /** Resolved key: user key, else shared demo key */
+  const getApiKey = () => getStoredApiKey() || DEMO_API_KEY
+
+  const isUsingDemoKey = () => !getStoredApiKey() && hasDemoKey
+
   const setApiKey = (key: string) => {
     const trimmed = key.trim()
     if (trimmed) localStorage.setItem(API_KEY_KEY, trimmed)
     else localStorage.removeItem(API_KEY_KEY)
   }
 
-  const getProviderId = () => localStorage.getItem(PROVIDER_KEY) || 'groq'
+  const getProviderId = () =>
+    localStorage.getItem(PROVIDER_KEY) ||
+    (hasDemoKey ? DEMO_PROVIDER_ID : 'groq')
+
   const setProviderId = (id: string) => localStorage.setItem(PROVIDER_KEY, id)
 
   const getModel = () =>
-    localStorage.getItem(MODEL_KEY) || 'llama-3.3-70b-versatile'
+    localStorage.getItem(MODEL_KEY) ||
+    (hasDemoKey ? DEMO_MODEL : 'llama-3.3-70b-versatile')
+
   const setModel = (m: string) => localStorage.setItem(MODEL_KEY, m)
 
-  const getBaseURL = () => localStorage.getItem(BASE_URL_KEY) || ''
+  const getBaseURL = () => localStorage.getItem(BASE_URL_KEY) || DEMO_BASE_URL || ''
   const setBaseURL = (u: string) => {
     const trimmed = u.trim()
     if (trimmed) localStorage.setItem(BASE_URL_KEY, trimmed)
@@ -42,7 +62,7 @@ export function useLLM() {
   }
 
   async function chatCompletion(options: {
-    messages: { role: string; content: string }[]
+    messages: ChatApiMessage[]
     model: string
     baseURL: string
     apiKey: string
@@ -73,14 +93,20 @@ export function useLLM() {
       throw new LLMError(msg)
     }
 
+    if (!options.apiKey?.trim()) {
+      const msg =
+        'An API key is required. Open Settings and paste a free Groq or OpenRouter key.'
+      error.value = msg
+      isLoading.value = false
+      throw new LLMError(msg)
+    }
+
     try {
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         ...options.extraHeaders,
       }
-      if (options.apiKey) {
-        headers.Authorization = `Bearer ${options.apiKey}`
-      }
+      headers.Authorization = `Bearer ${options.apiKey}`
 
       const res = await fetch(
         `${options.baseURL.replace(/\/$/, '')}/chat/completions`,
@@ -107,13 +133,14 @@ export function useLLM() {
           /* ignore */
         }
         if (res.status === 401)
-          msg = 'Invalid API key. Please check Settings.'
+          msg =
+            'Invalid API key. Open Settings and paste a valid key (demo keys expire or get rate-limited).'
         if (res.status === 429)
           msg =
-            'Rate limit reached. Free tiers are limited — switch to a lighter model or wait a moment.'
+            'Rate limit reached. Free tiers are limited — switch to a lighter model, wait, or use your own API key in Settings.'
         if (res.status === 404)
           msg =
-            'Endpoint or model not found. Check base URL (should end with /v1) and model id.'
+            'Endpoint or model not found. Check base URL (should end with /v1) and model id. Vision models may be required for images.'
         throw new LLMError(msg, res.status)
       }
 
@@ -188,6 +215,9 @@ export function useLLM() {
     chatCompletion,
     stop,
     getApiKey,
+    getStoredApiKey,
+    isUsingDemoKey,
+    hasDemoKey,
     setApiKey,
     getProviderId,
     setProviderId,

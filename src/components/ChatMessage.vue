@@ -60,8 +60,27 @@ async function onShare(channel: 'x' | 'linkedin' | 'copy') {
             : 'rounded-bl-sm border border-line bg-surface-elevated text-ink',
         ]"
       >
-        <div v-if="isUser" class="whitespace-pre-wrap">
-          {{ message.content }}
+        <div v-if="isUser" class="space-y-2">
+          <div
+            v-if="message.attachments?.length"
+            class="flex flex-wrap gap-2"
+          >
+            <template v-for="a in message.attachments" :key="a.id">
+              <img
+                v-if="a.kind === 'image' && (a.previewUrl || a.data)"
+                :src="a.previewUrl || a.data"
+                :alt="a.name"
+                class="max-h-40 max-w-full rounded-lg border border-white/20 object-cover"
+              />
+              <span
+                v-else
+                class="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2 py-1 text-xs"
+              >
+                📎 {{ a.name }}
+              </span>
+            </template>
+          </div>
+          <div class="whitespace-pre-wrap">{{ message.content }}</div>
         </div>
         <div
           v-else
