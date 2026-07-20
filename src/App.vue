@@ -30,6 +30,8 @@ const {
   justUnlocked,
   usingDemoKey,
   needsApiKeySetup,
+  isBrowserProvider,
+  webllm,
   CONTENT_TEMPLATES,
   PROVIDER_PRESETS,
   send,
@@ -37,6 +39,8 @@ const {
   clearHistory,
   regenerate,
   saveSettings,
+  useBrowserProvider,
+  useGroqWithKey,
   getStoredApiKey,
   clearError,
   switchToFallbackModel,
@@ -52,6 +56,9 @@ const toastMessage = ref<string | null>(null)
 const dismissDemoBanner = ref(
   localStorage.getItem('aca:dismissDemoBanner') === '1',
 )
+const dismissBrowserTip = ref(
+  localStorage.getItem('aca:dismissBrowserTip') === '1',
+)
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 const inputPlaceholder = computed(
@@ -63,21 +70,32 @@ const inputPlaceholder = computed(
 const connectionLabel = computed(() => {
   const name = currentProvider.value.name
   const model = selectedModel.value || currentProvider.value.defaultModel || ''
-  const shortModel = model.length > 22 ? model.slice(0, 20) + '…' : model
+  const shortModel = model.length > 18 ? model.slice(0, 16) + '…' : model
   if (usingDemoKey.value) {
     return shortModel ? `Demo · ${shortModel}` : 'Demo key'
+  }
+  if (isBrowserProvider.value) {
+    return webllm.isReady.value
+      ? `Browser · ready`
+      : webllm.isLoadingModel.value
+        ? `Browser · loading…`
+        : `Browser AI`
   }
   return shortModel ? `${name} · ${shortModel}` : name
 })
 
 const requiresSetup = computed(() => !isConfigured.value)
 
+const showModelProgress = computed(
+  () => isBrowserProvider.value && webllm.isLoadingModel.value,
+)
+
 function showToast(msg: string) {
   toastMessage.value = msg
   if (toastTimer) clearTimeout(toastTimer)
   toastTimer = setTimeout(() => {
     toastMessage.value = null
-  }, 2800)
+  }, 3200)
 }
 
 watch(justUnlocked, (v) => {
@@ -105,13 +123,13 @@ function useExample(text: string) {
 
 function handleSaveSettings(payload: Parameters<typeof saveSettings>[0]) {
   saveSettings(payload)
-  showToast(
-    payload.apiKey.trim()
-      ? 'Your API key is saved — ready to chat'
-      : usingDemoKey.value || !payload.apiKey.trim()
-        ? 'Connected (demo key if configured)'
-        : 'Provider connected',
-  )
+  if (payload.providerId === 'browser') {
+    showToast('Browser AI selected — send a message to load the model')
+  } else if (payload.apiKey.trim()) {
+    showToast('API key saved — ready to chat')
+  } else {
+    showToast('Provider connected')
+  }
 }
 
 function handleSend(text: string, attachments: Attachment[] = []) {
@@ -121,7 +139,7 @@ function handleSend(text: string, attachments: Attachment[] = []) {
 function handleSendPrompt(text: string) {
   if (requiresSetup.value) {
     openSettings()
-    showToast('Add an API key in Settings first')
+    showToast('Connect Browser AI or add a free key first')
     return
   }
   send(text)
@@ -149,6 +167,21 @@ function handleFallback() {
 function closeDemoBanner() {
   dismissDemoBanner.value = true
   localStorage.setItem('aca:dismissDemoBanner', '1')
+}
+
+function closeBrowserTip() {
+  dismissBrowserTip.value = true
+  localStorage.setItem('aca:dismissBrowserTip', '1')
+}
+
+function handleUseBrowser() {
+  useBrowserProvider()
+  showToast('Browser AI ready — send a message (first load downloads model)')
+}
+
+function handleUseGroqKey(key: string) {
+  useGroqWithKey(key)
+  showToast('Groq free key connected')
 }
 </script>
 
@@ -186,6 +219,57 @@ function closeDemoBanner() {
         :templates="CONTENT_TEMPLATES"
         @update:mode="currentMode = $event"
       />
+
+      <!-- Browser model download progress -->
+      <div
+        v-if="showModelProgress"
+        class="border-b border-brand/25 bg-brand-soft px-4 py-2"
+      >
+        <div class="flex items-center justify-between gap-3 text-xs text-ink">
+          <span class="min-w-0 truncate font-medium">{{
+            webllm.loadStatus.value || 'Loading browser model…'
+          }}</span>
+          <span class="shrink-0 tabular-nums text-ink-muted"
+            >{{ Math.round((webllm.loadProgress.value || 0) * 100) }}%</span
+          >
+        </div>
+        <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-muted">
+          <div
+            class="h-full rounded-full bg-brand transition-all duration-300"
+            :style="{
+              width: `${Math.round((webllm.loadProgress.value || 0) * 100)}%`,
+            }"
+          />
+        </div>
+      </div>
+
+      <!-- Browser tip -->
+      <div
+        v-else-if="isBrowserProvider && !dismissBrowserTip && !webllm.isReady.value"
+        class="flex flex-col gap-2 border-b border-line bg-surface-muted/80 px-4 py-2 text-xs text-ink-secondary sm:flex-row sm:items-center sm:justify-between"
+      >
+        <span class="min-w-0">
+          <strong class="text-ink">No API key needed.</strong>
+          First message downloads a small on-device model (Chrome/Edge +
+          WebGPU). For stronger replies, grab a free Groq key in Settings.
+        </span>
+        <div class="flex shrink-0 items-center gap-3">
+          <button
+            type="button"
+            class="font-semibold text-brand underline"
+            @click="openSettings"
+          >
+            Free cloud key
+          </button>
+          <button
+            type="button"
+            class="text-ink-muted underline"
+            @click="closeBrowserTip"
+          >
+            Dismiss
+          </button>
+        </div>
+      </div>
 
       <!-- Demo key encouragement -->
       <div
@@ -226,6 +310,14 @@ function closeDemoBanner() {
             Switch to {{ rateLimitFallback.label }}
           </button>
           <button
+            v-if="!isBrowserProvider"
+            type="button"
+            class="text-xs font-medium underline"
+            @click="handleUseBrowser"
+          >
+            Try Browser AI
+          </button>
+          <button
             type="button"
             class="text-xs font-medium underline"
             @click="openSettings"
@@ -243,6 +335,7 @@ function closeDemoBanner() {
         :current-template="currentTemplate"
         :is-streaming="isStreaming"
         :is-configured="isConfigured"
+        :is-browser="isBrowserProvider"
         @copy="handleCopy"
         @regenerate="regenerate"
         @open-settings="openSettings"
@@ -250,10 +343,11 @@ function closeDemoBanner() {
         @send-prompt="handleSendPrompt"
         @toast="showToast"
         @switch-mode="handleSwitchMode"
+        @use-browser="handleUseBrowser"
       />
 
       <ChatInput
-        :is-streaming="isStreaming || isLoading"
+        :is-streaming="isStreaming || isLoading || showModelProgress"
         :placeholder="inputPlaceholder"
         :disabled="false"
         :draft="inputDraft"
@@ -274,8 +368,11 @@ function closeDemoBanner() {
       :current-base-url="customBaseURL"
       :api-key="getStoredApiKey()"
       :using-demo-key="usingDemoKey"
+      :web-gpu-supported="webllm.webGpuSupported.value"
       @update:open="isSettingsOpen = $event"
       @save="handleSaveSettings"
+      @use-browser="handleUseBrowser"
+      @use-groq-key="handleUseGroqKey"
     />
 
     <Toast :message="toastMessage" />

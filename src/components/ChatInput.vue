@@ -165,16 +165,15 @@ function onDrop(e: DragEvent) {
         class="mb-3 flex flex-col gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-900 dark:text-amber-100 sm:flex-row sm:items-center sm:justify-between"
       >
         <p class="min-w-0 text-xs leading-relaxed sm:text-sm">
-          <strong class="font-semibold">API key required.</strong>
-          Cloud models won’t work until you connect a free key (or a shared demo
-          key if configured).
+          <strong class="font-semibold">Connect an AI path.</strong>
+          Use Browser AI (no key), a free Groq key (~1 min), or Ollama.
         </p>
         <button
           type="button"
           class="btn-primary shrink-0 px-3 py-1.5 text-xs"
           @click="emit('open-settings')"
         >
-          Add API key
+          Open setup
         </button>
       </div>
 

@@ -74,6 +74,7 @@ export function useConversation() {
     setModel,
     getBaseURL,
     setBaseURL,
+    webllm,
   } = useLLM()
 
   const selectedProviderId = ref(getProviderId())
@@ -111,8 +112,19 @@ export function useConversation() {
     )
   })
 
+  const isBrowserProvider = computed(
+    () =>
+      selectedProviderId.value === 'browser' ||
+      Boolean(currentProvider.value.isBrowserLocal),
+  )
+
   const isConfigured = computed(() => {
     const provider = currentProvider.value
+    if (provider.isBrowserLocal || selectedProviderId.value === 'browser') {
+      return Boolean(
+        (selectedModel.value || provider.defaultModel || '').trim(),
+      )
+    }
     const hasBase = Boolean(provider.baseURL?.trim())
     const hasModel = Boolean(
       (selectedModel.value || provider.defaultModel || '').trim(),
@@ -211,18 +223,20 @@ export function useConversation() {
 
     const provider = currentProvider.value
     const apiKey = getApiKey()
-    const needsKey = provider.requiresApiKey !== false
+    const needsKey =
+      provider.requiresApiKey !== false && !provider.isBrowserLocal
+    const browser = isBrowserProvider.value
 
     if (needsKey && !apiKey) {
       error.value =
-        'An API key is required to chat. Open Settings and paste a free Groq key (or enable the shared demo key via VITE_DEMO_API_KEY).'
+        'Cloud models need an API key. Switch to “Browser AI (no API key)” or create a free Groq key in Settings (~1 minute).'
       needsApiKeySetup.value = true
       return
     }
 
-    if (!provider.baseURL?.trim()) {
+    if (!browser && !provider.baseURL?.trim()) {
       error.value =
-        'Please set a provider base URL in Settings (or pick a built-in provider).'
+        'Please set a provider base URL in Settings (or pick Browser AI / a built-in provider).'
       needsApiKeySetup.value = true
       return
     }
@@ -282,8 +296,9 @@ export function useConversation() {
       await chatCompletion({
         messages: llmMessages,
         model,
-        baseURL,
-        apiKey,
+        baseURL: browser ? 'webllm://local' : baseURL,
+        apiKey: browser ? '' : apiKey,
+        providerId: selectedProviderId.value,
         onChunk: (delta) => {
           const idx = messages.value.findIndex((m) => m.id === assistant.id)
           if (idx !== -1) {
@@ -293,7 +308,7 @@ export function useConversation() {
             }
           }
         },
-        extraHeaders,
+        extraHeaders: browser ? undefined : extraHeaders,
       })
 
       const idx = messages.value.findIndex((m) => m.id === assistant.id)
@@ -371,12 +386,40 @@ export function useConversation() {
     setProviderId(payload.providerId)
     setModel(payload.model)
     setBaseURL(payload.baseURL)
-    setApiKey(payload.apiKey)
+    // Don't wipe a stored key when switching to browser with empty field
+    if (payload.providerId === 'browser') {
+      if (payload.apiKey.trim()) setApiKey(payload.apiKey)
+    } else {
+      setApiKey(payload.apiKey)
+    }
     selectedProviderId.value = payload.providerId
     selectedModel.value = payload.model
     customBaseURL.value = payload.baseURL
     refreshKeyState()
     rateLimitFallback.value = null
+  }
+
+  function useBrowserProvider() {
+    const model =
+      PROVIDER_PRESETS.find((p) => p.id === 'browser')?.defaultModel ||
+      'SmolLM2-360M-Instruct-q4f16_1-MLC'
+    saveSettings({
+      providerId: 'browser',
+      model,
+      baseURL: '',
+      apiKey: getStoredApiKey(),
+    })
+  }
+
+  function useGroqWithKey(key: string) {
+    saveSettings({
+      providerId: 'groq',
+      model:
+        PROVIDER_PRESETS.find((p) => p.id === 'groq')?.defaultModel ||
+        'llama-3.1-8b-instant',
+      baseURL: '',
+      apiKey: key.trim(),
+    })
   }
 
   function clearError() {
@@ -419,7 +462,9 @@ export function useConversation() {
     justUnlocked,
     usingDemoKey,
     needsApiKeySetup,
+    isBrowserProvider,
     demoAvailable: demoAvailable || hasDemoKey,
+    webllm,
     CONTENT_TEMPLATES,
     PROVIDER_PRESETS,
     send,
@@ -427,6 +472,8 @@ export function useConversation() {
     clearHistory,
     regenerate,
     saveSettings,
+    useBrowserProvider,
+    useGroqWithKey,
     getApiKey,
     getStoredApiKey,
     clearError,

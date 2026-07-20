@@ -19,33 +19,26 @@ Open the URL Vite prints (usually `http://localhost:5173`).
 
 ### Make AI chat actually work
 
-**An API key is required** for cloud providers (Groq, OpenRouter, OpenAI). Without one, the composer blocks send and Settings explains what to do.
+### Zero-key & free-key options (portfolio-friendly)
 
-| Option | What you need | Notes |
-|--------|----------------|--------|
-| **Shared demo key (optional)** | `VITE_DEMO_API_KEY` in `.env.local` | Lets visitors try immediately; they are prompted to swap in their own free key |
-| **Groq (recommended)** | Free key from [console.groq.com/keys](https://console.groq.com/keys) | Fast, CORS-friendly |
-| **OpenRouter** | [openrouter.ai/keys](https://openrouter.ai/keys) | Prefer free models |
-| **OpenAI** | Platform key | CORS may block browser calls |
-| **Local (Ollama / LM Studio)** | App + model | Key optional |
+| Path | Signup? | Notes |
+|------|---------|--------|
+| **Browser AI (default)** | None | WebLLM runs SmolLM2 / Llama 3.2 1B **in the visitor’s browser** (WebGPU). First message downloads weights, then caches. Great for “try the UI now”. |
+| **Free Groq key wizard** | ~60s | Settings walks through creating a **temporary free** Groq key in the visitor’s account. We cannot mint keys for them (that needs their login). |
+| **Ollama (detected)** | Local install | If `localhost:11434` is up, Settings offers one-click connect. |
+| **Host demo key (optional)** | Yours | `VITE_DEMO_API_KEY` in `.env.local` — only if you want a shared cloud fallback for low traffic. |
 
-**Enable a demo key (you as the host):**
+**Default behavior:** new visitors land on **Browser AI** so chat works without pasting a key. They can upgrade to free Groq for better quality.
+
+**Optional host demo key:**
 
 ```bash
 cp .env.example .env.local
-# edit .env.local — set VITE_DEMO_API_KEY=gsk_...
+# VITE_DEMO_API_KEY=gsk_...   # disposable free-tier key only
 npm run dev
 ```
 
-Use a **low-limit free key** you are willing to share for demos. Rotate it if abused. Prefer visitors using their own keys long-term.
-
-**In the UI (visitors):**
-
-1. If a demo key is configured, chat works immediately — banner encourages replacing it  
-2. Otherwise: **Settings** → pick Groq → paste free key → **Save & connect**  
-3. Optional: attach images/text files from the paperclip control  
-
-**You do not need** a backend or database for chat.
+**You do not need** a backend for chat. Cloud keys stay in the browser; Browser AI never leaves the device.
 
 ---
 
@@ -110,7 +103,10 @@ If a provider blocks browser CORS in production, keep Groq/OpenRouter (CORS-frie
 | Export conversation as `.md` | Sidebar → **Export as Markdown** |
 | Share reply (copy / X / LinkedIn) | Hover assistant message → **Share** |
 | Attach images / text files | Paperclip, paste, or drag-and-drop on composer |
-| Demo API key + “use your own” | `.env.local` + Settings / banner |
+| Browser AI (WebLLM, no key) | Default provider — on-device model |
+| Free Groq key wizard | Settings → 60s guided flow |
+| Ollama auto-detect | Settings when local server is running |
+| Host demo API key | `.env.local` `VITE_DEMO_API_KEY` (optional) |
 | Offline sample gallery | Empty state cards |
 | Rate-limit recovery | On 429 → **Switch to lighter model** |
 | First-success confetti + toast | First completed reply (once per browser) |

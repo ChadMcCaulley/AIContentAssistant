@@ -164,21 +164,45 @@ Make the outline actionable and comprehensive enough that a writer could execute
 
 export const PROVIDER_PRESETS: ProviderConfig[] = [
   {
+    id: 'browser',
+    name: 'Browser AI (no API key)',
+    baseURL: 'webllm://local',
+    defaultModel: 'SmolLM2-360M-Instruct-q4f16_1-MLC',
+    requiresApiKey: false,
+    isBrowserLocal: true,
+    helpText:
+      'Runs a small open model on your device via WebGPU. First message downloads weights (cached after). Best for trying the UI without signup — quality is limited vs cloud.',
+    models: [
+      {
+        id: 'SmolLM2-360M-Instruct-q4f16_1-MLC',
+        label: 'SmolLM2 360M (recommended demo)',
+      },
+      {
+        id: 'SmolLM2-135M-Instruct-q0f16-MLC',
+        label: 'SmolLM2 135M (smallest)',
+      },
+      {
+        id: 'Llama-3.2-1B-Instruct-q4f16_1-MLC',
+        label: 'Llama 3.2 1B (better, larger download)',
+      },
+    ],
+  },
+  {
     id: 'groq',
-    name: 'Groq (Recommended)',
+    name: 'Groq (free cloud key)',
     baseURL: 'https://api.groq.com/openai/v1',
-    defaultModel: 'llama-3.3-70b-versatile',
+    defaultModel: 'llama-3.1-8b-instant',
     requiresApiKey: true,
     docsUrl: 'https://console.groq.com/keys',
     keyPlaceholder: 'gsk_...',
     helpText:
-      'Fast free-tier models. Create an API key at console.groq.com — works from the browser with no backend.',
+      'Best free cloud experience for demos. Create a temporary free key in ~1 minute — see the wizard in Settings.',
     models: [
-      { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B Versatile' },
       {
         id: 'llama-3.1-8b-instant',
-        label: 'Llama 3.1 8B Instant (higher rate limits)',
+        label: 'Llama 3.1 8B Instant (best free-tier limits)',
       },
+      { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B Versatile' },
       {
         id: 'meta-llama/llama-4-scout-17b-16e-instruct',
         label: 'Llama 4 Scout',

@@ -33,7 +33,12 @@ export interface ChatApiMessage {
   content: ChatMessageContent
 }
 
-export type ProviderId = 'groq' | 'openrouter' | 'openai' | 'custom'
+export type ProviderId =
+  | 'browser'
+  | 'groq'
+  | 'openrouter'
+  | 'openai'
+  | 'custom'
 
 export interface ProviderModel {
   id: string
@@ -50,6 +55,8 @@ export interface ProviderConfig {
   headers?: Record<string, string>
   /** When false, API key is optional (local models like Ollama). Default true. */
   requiresApiKey?: boolean
+  /** In-browser WebLLM (no network key) */
+  isBrowserLocal?: boolean
   /** Short help shown in Settings */
   helpText?: string
   /** Where users get a key / docs */

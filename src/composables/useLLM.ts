@@ -8,6 +8,7 @@ import {
   hasDemoKey,
 } from '../config/demo'
 import type { ChatApiMessage } from '../types'
+import { useWebLLM, DEFAULT_BROWSER_MODEL } from './useWebLLM'
 
 const API_KEY_KEY = 'aca:apiKey'
 const PROVIDER_KEY = 'aca:providerId'
@@ -28,6 +29,8 @@ export function useLLM() {
   const error = ref<string | null>(null)
   let controller: AbortController | null = null
 
+  const webllm = useWebLLM()
+
   /** User-provided key only (localStorage) */
   const getStoredApiKey = () => localStorage.getItem(API_KEY_KEY) || ''
 
@@ -42,15 +45,24 @@ export function useLLM() {
     else localStorage.removeItem(API_KEY_KEY)
   }
 
+  /**
+   * Default provider priority:
+   * 1. User choice in localStorage
+   * 2. Host demo key provider
+   * 3. Browser AI (no key) for portfolio try-before-signup
+   */
   const getProviderId = () =>
     localStorage.getItem(PROVIDER_KEY) ||
-    (hasDemoKey ? DEMO_PROVIDER_ID : 'groq')
+    (hasDemoKey ? DEMO_PROVIDER_ID : 'browser')
 
   const setProviderId = (id: string) => localStorage.setItem(PROVIDER_KEY, id)
 
-  const getModel = () =>
-    localStorage.getItem(MODEL_KEY) ||
-    (hasDemoKey ? DEMO_MODEL : 'llama-3.3-70b-versatile')
+  const getModel = () => {
+    const stored = localStorage.getItem(MODEL_KEY)
+    if (stored) return stored
+    if (hasDemoKey) return DEMO_MODEL
+    return DEFAULT_BROWSER_MODEL
+  }
 
   const setModel = (m: string) => localStorage.setItem(MODEL_KEY, m)
 
@@ -66,6 +78,7 @@ export function useLLM() {
     model: string
     baseURL: string
     apiKey: string
+    providerId?: string
     temperature?: number
     max_tokens?: number
     extraHeaders?: Record<string, string>
@@ -78,30 +91,58 @@ export function useLLM() {
     const stream = typeof options.onChunk === 'function'
     let full = ''
 
-    if (!options.baseURL?.trim()) {
-      const msg =
-        'Missing API base URL. Set a provider or custom endpoint in Settings.'
-      error.value = msg
-      isLoading.value = false
-      throw new LLMError(msg)
-    }
-
-    if (!options.model?.trim()) {
-      const msg = 'Missing model id. Choose or type a model in Settings.'
-      error.value = msg
-      isLoading.value = false
-      throw new LLMError(msg)
-    }
-
-    if (!options.apiKey?.trim()) {
-      const msg =
-        'An API key is required. Open Settings and paste a free Groq or OpenRouter key.'
-      error.value = msg
-      isLoading.value = false
-      throw new LLMError(msg)
-    }
+    const isBrowser =
+      options.providerId === 'browser' ||
+      options.baseURL.startsWith('webllm://')
 
     try {
+      if (isBrowser) {
+        try {
+          full = await webllm.chatCompletion({
+            messages: options.messages,
+            model: options.model || DEFAULT_BROWSER_MODEL,
+            temperature: options.temperature,
+            max_tokens: options.max_tokens ?? 1024,
+            onChunk: options.onChunk,
+            signal: controller.signal,
+          })
+          return full
+        } catch (err: unknown) {
+          if (
+            (err instanceof DOMException || err instanceof Error) &&
+            err.name === 'AbortError'
+          ) {
+            return full
+          }
+          const message =
+            err instanceof Error
+              ? err.message
+              : 'Browser model failed to run. Try Chrome/Edge with WebGPU, or get a free Groq key.'
+          error.value = message
+          throw new LLMError(message)
+        }
+      }
+
+      if (!options.baseURL?.trim()) {
+        const msg =
+          'Missing API base URL. Set a provider or custom endpoint in Settings.'
+        error.value = msg
+        throw new LLMError(msg)
+      }
+
+      if (!options.model?.trim()) {
+        const msg = 'Missing model id. Choose or type a model in Settings.'
+        error.value = msg
+        throw new LLMError(msg)
+      }
+
+      if (!options.apiKey?.trim()) {
+        const msg =
+          'An API key is required for this cloud provider. Use Browser AI (no key), or create a free Groq key in Settings.'
+        error.value = msg
+        throw new LLMError(msg)
+      }
+
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         ...options.extraHeaders,
@@ -134,13 +175,13 @@ export function useLLM() {
         }
         if (res.status === 401)
           msg =
-            'Invalid API key. Open Settings and paste a valid key (demo keys expire or get rate-limited).'
+            'Invalid API key. Open Settings and paste a valid free Groq key, or switch to Browser AI.'
         if (res.status === 429)
           msg =
-            'Rate limit reached. Free tiers are limited — switch to a lighter model, wait, or use your own API key in Settings.'
+            'Rate limit reached. Switch to a lighter model, wait, use Browser AI, or your own free key.'
         if (res.status === 404)
           msg =
-            'Endpoint or model not found. Check base URL (should end with /v1) and model id. Vision models may be required for images.'
+            'Endpoint or model not found. Check base URL (should end with /v1) and model id.'
         throw new LLMError(msg, res.status)
       }
 
@@ -226,5 +267,6 @@ export function useLLM() {
     getBaseURL,
     setBaseURL,
     PROVIDER_PRESETS,
+    webllm,
   }
 }

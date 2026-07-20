@@ -11,6 +11,7 @@ const props = defineProps<{
   currentTemplate?: ContentTemplate
   isStreaming: boolean
   isConfigured?: boolean
+  isBrowser?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -21,6 +22,7 @@ const emit = defineEmits<{
   (e: 'send-prompt', text: string): void
   (e: 'toast', message: string): void
   (e: 'switch-mode', mode: ContentMode): void
+  (e: 'use-browser'): void
 }>()
 
 const container = ref<HTMLElement | null>(null)
@@ -118,22 +120,40 @@ function onSample(sample: SampleCard) {
       </p>
 
       <div v-if="!isConfigured" class="card mb-6 w-full max-w-md p-4 text-left">
-        <div class="text-sm font-medium text-ink">Get started in 1 minute</div>
+        <div class="text-sm font-medium text-ink">Try without signup</div>
         <ol class="mt-2 list-decimal space-y-1 pl-4 text-xs text-ink-secondary">
           <li>
-            Open Settings and pick <strong>Groq</strong> (free) or a local
-            preset.
+            <strong>Browser AI</strong> — small model on your device (no key).
           </li>
-          <li>Paste an API key (skip for Ollama / LM Studio).</li>
-          <li>Save, then tap a starter or sample below.</li>
+          <li>
+            <strong>Free Groq key</strong> — ~60s wizard in Settings for cloud
+            quality.
+          </li>
+          <li><strong>Ollama</strong> — if you already run it locally.</li>
         </ol>
-        <button
-          type="button"
-          class="btn-primary mt-3 w-full"
-          @click="emit('open-settings')"
-        >
-          Connect an AI provider
-        </button>
+        <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+          <button
+            type="button"
+            class="btn-primary flex-1"
+            @click="emit('use-browser')"
+          >
+            Use Browser AI
+          </button>
+          <button
+            type="button"
+            class="btn-ghost flex-1 border border-line"
+            @click="emit('open-settings')"
+          >
+            Free cloud key
+          </button>
+        </div>
+      </div>
+      <div
+        v-else-if="isBrowser"
+        class="mb-6 max-w-md text-xs text-ink-muted"
+      >
+        Using <strong class="text-ink">Browser AI</strong> (no API key). First
+        reply may take a minute while the model downloads — then it’s cached.
       </div>
 
       <!-- Starter chips -->
