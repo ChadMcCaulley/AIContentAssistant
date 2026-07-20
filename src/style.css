@@ -1,0 +1,169 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Semantic theme tokens — light */
+:root {
+  --surface: 250 250 250;           /* zinc-50 */
+  --surface-elevated: 255 255 255;  /* white */
+  --surface-muted: 244 244 245;     /* zinc-100 */
+  --surface-inverse: 24 24 27;      /* zinc-900 */
+
+  --ink: 24 24 27;                  /* zinc-900 */
+  --ink-secondary: 82 82 91;        /* zinc-600 */
+  --ink-muted: 161 161 170;         /* zinc-400 */
+  --ink-inverse: 250 250 250;
+
+  --line: 228 228 231;              /* zinc-200 */
+  --line-strong: 212 212 216;       /* zinc-300 */
+
+  --brand: 79 70 229;               /* indigo-600 */
+  --brand-hover: 67 56 202;         /* indigo-700 */
+  --brand-soft: 238 242 255;        /* indigo-50 */
+  --brand-foreground: 255 255 255;
+
+  --danger: 220 38 38;              /* red-600 */
+  --danger-soft: 254 242 242;       /* red-50 */
+  --danger-foreground: 185 28 28;   /* red-700 */
+
+  color-scheme: light;
+}
+
+/* Semantic theme tokens — dark */
+.dark {
+  --surface: 9 9 11;                /* zinc-950 */
+  --surface-elevated: 24 24 27;     /* zinc-900 */
+  --surface-muted: 39 39 42;        /* zinc-800 */
+  --surface-inverse: 250 250 250;
+
+  --ink: 250 250 250;               /* zinc-50 */
+  --ink-secondary: 161 161 170;     /* zinc-400 */
+  --ink-muted: 113 113 122;         /* zinc-500 */
+  --ink-inverse: 24 24 27;
+
+  --line: 39 39 42;                 /* zinc-800 */
+  --line-strong: 63 63 70;          /* zinc-700 */
+
+  --brand: 99 102 241;              /* indigo-500 */
+  --brand-hover: 129 140 248;       /* indigo-400 */
+  --brand-soft: 30 27 75;           /* indigo-950 */
+  --brand-foreground: 255 255 255;
+
+  --danger: 248 113 113;            /* red-400 */
+  --danger-soft: 69 10 10;          /* red-950-ish */
+  --danger-foreground: 252 165 165; /* red-300 */
+
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    @apply font-sans;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
+    @apply antialiased bg-surface text-ink;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    /* Prevent pull-to-refresh / rubber-band on touch devices */
+    overscroll-behavior-y: none;
+    touch-action: manipulation;
+  }
+
+  #app {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  ::selection {
+    @apply bg-brand/20 text-ink;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink;
+  }
+
+  .btn-danger-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger;
+  }
+
+  .input-field {
+    @apply w-full rounded-xl border border-line bg-surface-muted px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-transparent focus:outline-none focus:ring-2 focus:ring-brand disabled:opacity-60;
+  }
+
+  .card {
+    @apply rounded-2xl border border-line bg-surface-elevated shadow-soft;
+  }
+
+  .nav-item {
+    @apply w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink;
+  }
+
+  .nav-item-active {
+    @apply bg-brand-soft font-medium text-brand;
+  }
+
+  .section-label {
+    @apply px-2 mb-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-muted;
+  }
+
+  .scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Empty-state brand mark */
+  .brand-orb {
+    animation: brandFloat 4s ease-in-out infinite;
+  }
+}
+
+@keyframes brandFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+    box-shadow: 0 0 0 1px rgb(var(--brand) / 0.15),
+      0 8px 24px rgb(var(--brand) / 0.12);
+  }
+  50% {
+    transform: translateY(-6px);
+    box-shadow: 0 0 0 1px rgb(var(--brand) / 0.25),
+      0 14px 32px rgb(var(--brand) / 0.22);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-orb {
+    animation: none;
+  }
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-line-strong;
+}
+.dark ::-webkit-scrollbar-thumb {
+  @apply bg-line-strong;
+}
