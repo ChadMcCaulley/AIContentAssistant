@@ -14,6 +14,7 @@ const props = defineProps<{
   draft?: string
   /** Block send until API key is configured */
   requiresSetup?: boolean
+  statusHint?: string
 }>()
 
 const emit = defineEmits<{
@@ -24,7 +25,7 @@ const emit = defineEmits<{
   (e: 'open-settings'): void
 }>()
 
-const input = ref('')
+const input = ref(props.draft ?? '')
 const textarea = ref<HTMLTextAreaElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 const interim = ref('')
@@ -43,15 +44,22 @@ const canSend = computed(() => {
 watch(
   () => props.draft,
   (v) => {
-    if (v != null && v !== '') {
-      input.value = v
-      nextTick(() => {
-        autoResize()
-        textarea.value?.focus()
-        emit('update:draft', '')
-      })
-    }
+    if (v == null) return
+    if (v === input.value) return
+    input.value = v
+    nextTick(() => {
+      autoResize()
+      if (v) textarea.value?.focus()
+    })
   },
+)
+
+watch(
+  input,
+  (v) => {
+    emit('update:draft', v)
+  },
+  { flush: 'sync' },
 )
 
 watch(speechError, (e) => {
@@ -75,17 +83,19 @@ function handleKeydown(e: KeyboardEvent) {
 function submit() {
   if (props.requiresSetup) {
     emit('open-settings')
-    emit('toast', 'Add an API key in Settings to start chatting')
+    emit('toast', 'Connect Browser AI or add a free key in Settings')
     return
   }
   if (isListening.value) stopSpeech()
   const text = (input.value + (interim.value ? ' ' + interim.value : '')).trim()
   if ((!text && !attachments.value.length) || props.isStreaming || props.disabled)
     return
-  emit('send', text, [...attachments.value])
+  const files = [...attachments.value]
   input.value = ''
   interim.value = ''
   attachments.value = []
+  emit('update:draft', '')
+  emit('send', text, files)
   nextTick(() => {
     if (textarea.value) {
       textarea.value.style.height = '44px'
@@ -157,7 +167,7 @@ function onDrop(e: DragEvent) {
 </script>
 
 <template>
-  <div class="border-t border-line bg-surface-elevated p-3 md:p-4">
+  <div id="composer" class="border-t border-line bg-surface-elevated p-3 md:p-4">
     <div class="mx-auto max-w-3xl">
       <!-- Setup callout -->
       <div
@@ -166,7 +176,7 @@ function onDrop(e: DragEvent) {
       >
         <p class="min-w-0 text-xs leading-relaxed sm:text-sm">
           <strong class="font-semibold">Connect an AI path.</strong>
-          Use Browser AI (no key), a free Groq key (~1 min), or Ollama.
+          Use Browser AI (no key), a free Groq key (about 1 min), or Ollama.
         </p>
         <button
           type="button"
@@ -227,9 +237,11 @@ function onDrop(e: DragEvent) {
           <input
             ref="fileInput"
             type="file"
-            class="hidden"
+            class="sr-only"
             :accept="ACCEPT_ATTACHMENTS"
             multiple
+            aria-hidden="true"
+            tabindex="-1"
             @change="onFileChange"
           />
           <button
@@ -256,12 +268,14 @@ function onDrop(e: DragEvent) {
             :value="interim ? `${input}${input ? ' ' : ''}${interim}` : input"
             :placeholder="
               dragOver
-                ? 'Drop files to attach…'
+                ? 'Drop files to attach...'
                 : placeholder || 'Message AI Content Assistant...'
             "
             :disabled="isStreaming || disabled"
             rows="1"
-            class="min-h-[40px] max-h-[200px] flex-1 resize-none bg-transparent px-1 py-2 text-sm leading-5 text-ink placeholder:text-ink-muted focus:outline-none disabled:opacity-60"
+            aria-label="Message"
+            :aria-busy="isStreaming"
+            class="min-h-[40px] max-h-[200px] flex-1 resize-none bg-transparent px-1 py-2 text-sm leading-5 text-ink placeholder:text-ink-secondary focus:outline-none disabled:opacity-60"
             @keydown="handleKeydown"
             @paste="onPaste"
             @input="
@@ -323,6 +337,7 @@ function onDrop(e: DragEvent) {
             v-else
             type="button"
             class="mb-0.5 flex h-10 shrink-0 items-center justify-center rounded-xl bg-danger px-3 text-sm font-medium text-white transition-colors hover:opacity-90"
+            aria-label="Stop generating"
             @click="emit('stop')"
           >
             Stop
@@ -330,17 +345,21 @@ function onDrop(e: DragEvent) {
         </div>
       </div>
 
-      <p class="mt-2 text-center text-[11px] text-ink-muted">
+      <p class="mt-2 text-center text-[11px] text-ink-secondary" role="status">
         <template v-if="isListening">
-          <span class="font-medium text-danger">Listening…</span> · mic to stop
+          <span class="font-medium text-danger">Listening...</span>
+          tap the mic to stop
+        </template>
+        <template v-else-if="statusHint">
+          {{ statusHint }}
         </template>
         <template v-else>
-          Attach · paste image · drag & drop ·
+          Attach, paste image, or drag and drop.
           <kbd
             class="rounded border border-line bg-surface-muted px-1 py-0.5 font-sans text-[10px]"
             >Enter</kbd
           >
-          send
+          to send
         </template>
       </p>
     </div>

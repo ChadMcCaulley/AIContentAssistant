@@ -32,7 +32,7 @@ function toggle(s: SampleCard) {
       <p class="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
         Sample outputs
         <span class="font-normal normal-case tracking-normal text-ink-muted">
-          — browse offline, then run live
+          {{ '\u2014 browse offline, then run live' }}
         </span>
       </p>
     </div>
@@ -46,6 +46,7 @@ function toggle(s: SampleCard) {
         <button
           type="button"
           class="w-full p-3 text-left"
+          :aria-expanded="expandedId === keyOf(s)"
           @click="toggle(s)"
         >
           <div class="mb-1 flex items-center gap-2">

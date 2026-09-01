@@ -89,7 +89,7 @@ Structure:
 
 Output the full thread ready to copy-paste.`,
     placeholder: 'Core idea, argument, or story for the thread...',
-    exampleTopic: 'Most AI product demos fail to convert. Here’s the pattern and how to fix it.'
+    exampleTopic: 'Most AI product demos fail to convert. Here is the pattern and how to fix it.'
   },
   {
     id: 'product',
@@ -128,7 +128,7 @@ Rules:
 - Professional but warm tone
 
 Output the subject options + the email body.`,
-    placeholder: 'Who you’re writing to, what you’re offering, and the goal of the email...',
+    placeholder: 'Who you are writing to, what you are offering, and the goal of the email...',
     exampleTopic: 'Outreach to Head of Content at mid-size SaaS companies about our AI content workflow tool'
   },
   {
@@ -170,8 +170,9 @@ export const PROVIDER_PRESETS: ProviderConfig[] = [
     defaultModel: 'SmolLM2-360M-Instruct-q4f16_1-MLC',
     requiresApiKey: false,
     isBrowserLocal: true,
+    tagline: 'Default · no key · runs on this device',
     helpText:
-      'Runs a small open model on your device via WebGPU. First message downloads weights (cached after). Best for trying the UI without signup — quality is limited vs cloud.',
+      'Runs a small open model on your device via WebGPU. First message downloads weights (cached after). Best for trying the UI without signup -- quality is limited vs cloud.',
     models: [
       {
         id: 'SmolLM2-360M-Instruct-q4f16_1-MLC',
@@ -195,8 +196,9 @@ export const PROVIDER_PRESETS: ProviderConfig[] = [
     requiresApiKey: true,
     docsUrl: 'https://console.groq.com/keys',
     keyPlaceholder: 'gsk_...',
+    tagline: 'Free cloud key · stronger replies',
     helpText:
-      'Best free cloud experience for demos. Create a temporary free key in ~1 minute — see the wizard in Settings.',
+      'Best free cloud experience for demos. Create a temporary free key in about a minute -- see the wizard in Settings.',
     models: [
       {
         id: 'llama-3.1-8b-instant',
@@ -218,6 +220,7 @@ export const PROVIDER_PRESETS: ProviderConfig[] = [
     requiresApiKey: true,
     docsUrl: 'https://openrouter.ai/keys',
     keyPlaceholder: 'sk-or-...',
+    tagline: 'Many models · one key',
     helpText:
       'Many models behind one key. Prefer models marked free. Requires HTTP-Referer headers (handled automatically).',
     models: [
@@ -240,8 +243,9 @@ export const PROVIDER_PRESETS: ProviderConfig[] = [
     requiresApiKey: true,
     docsUrl: 'https://platform.openai.com/api-keys',
     keyPlaceholder: 'sk-...',
+    tagline: 'Official API · may need a proxy',
     helpText:
-      'Official OpenAI API. Browser calls may be blocked by CORS depending on your account/setup — prefer a proxy for production.',
+      'Official OpenAI API. Browser calls may be blocked by CORS depending on your account/setup -- prefer a proxy for production.',
     models: [
       { id: 'gpt-4o-mini', label: 'GPT-4o mini' },
       { id: 'gpt-4o', label: 'GPT-4o' },
@@ -253,7 +257,8 @@ export const PROVIDER_PRESETS: ProviderConfig[] = [
     baseURL: '',
     defaultModel: '',
     requiresApiKey: false,
-    keyPlaceholder: 'optional — leave blank for local servers',
+    keyPlaceholder: 'optional -- leave blank for local servers',
+    tagline: 'Ollama, LM Studio, or your proxy',
     helpText:
       'Any OpenAI-compatible /v1 endpoint: Ollama, LM Studio, vLLM, Azure OpenAI (with correct base URL), or your own proxy.',
     models: [],

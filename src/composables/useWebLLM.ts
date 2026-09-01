@@ -1,4 +1,4 @@
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import type { ChatApiMessage, ChatMessageContent } from '../types'
 import type { MLCEngineInterface } from '@mlc-ai/web-llm'
 
@@ -27,9 +27,11 @@ const webGpuSupported = ref(
   typeof navigator !== 'undefined' && 'gpu' in navigator,
 )
 const loadedModelId = ref<string | null>(null)
+const lastLoadError = ref<string | null>(null)
 const engineRef = shallowRef<MLCEngineInterface | null>(null)
 
 let loadPromise: Promise<MLCEngineInterface> | null = null
+let loadGeneration = 0
 
 function contentToText(content: ChatMessageContent): string {
   if (typeof content === 'string') return content
@@ -37,7 +39,7 @@ function contentToText(content: ChatMessageContent): string {
     .map((p) => {
       if (p.type === 'text') return p.text
       if (p.type === 'image_url')
-        return '[Image attached — browser model is text-only; describe the image in words for better results.]'
+        return '[Image attached -- browser model is text-only; describe the image in words for better results.]'
       return ''
     })
     .filter(Boolean)
@@ -51,11 +53,56 @@ function toWebMessages(messages: ChatApiMessage[]) {
   }))
 }
 
+export function humanizeLoadStatus(text: string, progress: number): string {
+  if (progress >= 1 && text) return 'Browser model ready'
+  const t = (text || '').toLowerCase()
+  if (t.includes('cache')) return 'Loading model from this device cache...'
+  if (t.includes('fetch') || t.includes('download') || t.includes('xhr'))
+    return 'Downloading model weights (first time only)...'
+  if (t.includes('shader') || t.includes('gpu') || t.includes('webgpu'))
+    return 'Compiling GPU kernels...'
+  if (t.includes('start') || t.includes('init')) return 'Starting browser model...'
+  return text || 'Loading browser model...'
+}
+
+function abortError() {
+  return new DOMException('Aborted', 'AbortError')
+}
+
+function waitWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise
+  if (signal.aborted) return Promise.reject(abortError())
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      signal.removeEventListener('abort', onAbort)
+      reject(abortError())
+    }
+    signal.addEventListener('abort', onAbort)
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(value)
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort)
+        reject(err)
+      },
+    )
+  })
+}
+
 export function useWebLLM() {
-  async function ensureEngine(modelId: string): Promise<MLCEngineInterface> {
+  const friendlyLoadStatus = computed(() =>
+    humanizeLoadStatus(loadStatus.value, loadProgress.value),
+  )
+
+  async function ensureEngine(
+    modelId: string,
+    signal?: AbortSignal,
+  ): Promise<MLCEngineInterface> {
     if (!webGpuSupported.value) {
       throw new Error(
-        'WebGPU is not available in this browser. Use Chrome/Edge, or get a free cloud key (Groq) in Settings.',
+        'WebGPU is not available in this browser. Use Chrome or Edge, or get a free cloud key (Groq) in Settings.',
       )
     }
 
@@ -64,23 +111,27 @@ export function useWebLLM() {
     }
 
     if (loadPromise && loadedModelId.value === modelId) {
-      return loadPromise
+      return waitWithAbort(loadPromise, signal)
     }
 
     isLoadingModel.value = true
     isReady.value = false
     loadProgress.value = 0
-    loadStatus.value = 'Starting browser model download…'
+    loadStatus.value = 'Starting browser model download...'
+    lastLoadError.value = null
     loadedModelId.value = modelId
+    const gen = ++loadGeneration
 
     loadPromise = (async () => {
       const { CreateMLCEngine } = await import('@mlc-ai/web-llm')
       const engine = await CreateMLCEngine(modelId, {
         initProgressCallback: (report) => {
+          if (gen !== loadGeneration) return
           loadProgress.value = Math.min(1, Math.max(0, report.progress ?? 0))
-          loadStatus.value = report.text || 'Loading model…'
+          loadStatus.value = report.text || 'Loading model...'
         },
       })
+      if (gen !== loadGeneration) return engine
       engineRef.value = engine
       isReady.value = true
       isLoadingModel.value = false
@@ -88,15 +139,19 @@ export function useWebLLM() {
       loadProgress.value = 1
       return engine
     })().catch((err) => {
-      isLoadingModel.value = false
-      isReady.value = false
-      loadPromise = null
-      loadedModelId.value = null
-      engineRef.value = null
+      if (gen === loadGeneration) {
+        isLoadingModel.value = false
+        isReady.value = false
+        loadPromise = null
+        loadedModelId.value = null
+        engineRef.value = null
+        lastLoadError.value =
+          err instanceof Error ? err.message : 'Browser model failed to load'
+      }
       throw err
     })
 
-    return loadPromise
+    return waitWithAbort(loadPromise, signal)
   }
 
   async function chatCompletion(options: {
@@ -108,10 +163,10 @@ export function useWebLLM() {
     signal?: AbortSignal
   }): Promise<string> {
     const model = options.model || DEFAULT_BROWSER_MODEL
-    const engine = await ensureEngine(model)
+    const engine = await ensureEngine(model, options.signal)
 
     if (options.signal?.aborted) {
-      throw new DOMException('Aborted', 'AbortError')
+      throw abortError()
     }
 
     const messages = toWebMessages(options.messages)
@@ -127,7 +182,9 @@ export function useWebLLM() {
       })
 
       for await (const chunk of asyncChunk) {
-        if (options.signal?.aborted) break
+        if (options.signal?.aborted) {
+          throw abortError()
+        }
         const delta = chunk.choices?.[0]?.delta?.content
         if (delta) {
           full += delta
@@ -143,6 +200,9 @@ export function useWebLLM() {
       temperature: options.temperature ?? 0.7,
       max_tokens: options.max_tokens ?? 1024,
     })
+    if (options.signal?.aborted) {
+      throw abortError()
+    }
     full = result.choices?.[0]?.message?.content ?? ''
     return typeof full === 'string' ? full : ''
   }
@@ -150,10 +210,12 @@ export function useWebLLM() {
   return {
     loadProgress,
     loadStatus,
+    friendlyLoadStatus,
     isReady,
     isLoadingModel,
     webGpuSupported,
     loadedModelId,
+    lastLoadError,
     ensureEngine,
     chatCompletion,
     BROWSER_MODELS,
@@ -169,5 +231,6 @@ export function getWebLLMProgress() {
     isLoadingModel,
     webGpuSupported,
     loadedModelId,
+    lastLoadError,
   }
 }

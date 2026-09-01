@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { watch, onUnmounted } from 'vue'
+import { nextTick, ref, watch, onUnmounted } from 'vue'
+import { trapFocus } from '../utils/a11y'
 
 const props = withDefaults(
   defineProps<{
@@ -23,6 +24,9 @@ const emit = defineEmits<{
   (e: 'confirm'): void
 }>()
 
+const cancelBtn = ref<HTMLButtonElement | null>(null)
+const panelRef = ref<HTMLElement | null>(null)
+
 function close() {
   emit('update:open', false)
 }
@@ -37,14 +41,18 @@ function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
     e.preventDefault()
     close()
+    return
   }
+  if (panelRef.value) trapFocus(panelRef.value, e)
 }
 
 watch(
   () => props.open,
-  (open) => {
+  async (open) => {
     if (open) {
       window.addEventListener('keydown', onKeydown)
+      await nextTick()
+      cancelBtn.value?.focus()
     } else {
       window.removeEventListener('keydown', onKeydown)
     }
@@ -78,7 +86,9 @@ onUnmounted(() => {
         />
 
         <div
+          ref="panelRef"
           class="relative w-full max-w-sm animate-fade-in overflow-hidden rounded-t-2xl border border-line bg-surface-elevated shadow-2xl sm:rounded-2xl"
+          tabindex="-1"
         >
           <div class="p-5 sm:p-6">
             <div class="flex gap-3">
@@ -140,6 +150,7 @@ onUnmounted(() => {
               class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"
             >
               <button
+                ref="cancelBtn"
                 type="button"
                 class="btn-ghost border border-line"
                 @click="close"

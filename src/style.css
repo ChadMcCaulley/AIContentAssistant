@@ -10,8 +10,8 @@
   --surface-inverse: 24 24 27;      /* zinc-900 */
 
   --ink: 24 24 27;                  /* zinc-900 */
-  --ink-secondary: 82 82 91;        /* zinc-600 */
-  --ink-muted: 161 161 170;         /* zinc-400 */
+  --ink-secondary: 63 63 70;        /* zinc-700 -- WCAG AA on surface */
+  --ink-muted: 82 82 91;            /* zinc-600 */
   --ink-inverse: 250 250 250;
 
   --line: 228 228 231;              /* zinc-200 */
@@ -37,8 +37,8 @@
   --surface-inverse: 250 250 250;
 
   --ink: 250 250 250;               /* zinc-50 */
-  --ink-secondary: 161 161 170;     /* zinc-400 */
-  --ink-muted: 113 113 122;         /* zinc-500 */
+  --ink-secondary: 212 212 216;     /* zinc-300 -- WCAG AA on surface */
+  --ink-muted: 161 161 170;         /* zinc-400 */
   --ink-inverse: 24 24 27;
 
   --line: 39 39 42;                 /* zinc-800 */
@@ -84,6 +84,15 @@
   ::selection {
     @apply bg-brand/20 text-ink;
   }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--brand));
+    outline-offset: 2px;
+  }
+
+  .input-field:focus-visible {
+    outline: none;
+  }
 }
 
 @layer components {
@@ -127,6 +136,10 @@
     display: none;
   }
 
+  .spinner {
+    @apply h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent;
+  }
+
   /* Empty-state brand mark */
   .brand-orb {
     animation: brandFloat 4s ease-in-out infinite;
@@ -148,8 +161,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .brand-orb {
-    animation: none;
+  .brand-orb,
+  .animate-msg-in,
+  .animate-pulse,
+  .spinner {
+    animation: none !important;
   }
 }
 

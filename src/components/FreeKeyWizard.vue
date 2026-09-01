@@ -40,8 +40,8 @@ function nextFromPaste() {
           Free cloud key in ~60 seconds
         </h3>
         <p class="mt-0.5 text-xs text-ink-secondary">
-          Groq’s free tier is enough for a portfolio demo. You create the key in
-          your own account — we never mint keys for you (that would require your
+          Groq's free tier is enough for a portfolio demo. You create the key in
+          your own account -- we never mint keys for you (that would require your
           login).
         </p>
       </div>
@@ -71,7 +71,7 @@ function nextFromPaste() {
             class="btn-primary mt-2 px-3 py-1.5 text-xs"
             @click="openGroq"
           >
-            {{ openedConsole ? 'Open keys page again' : 'Create free key ↗' }}
+            {{ openedConsole ? 'Open keys page again' : 'Create free key' }}
           </button>
         </div>
       </li>
@@ -94,7 +94,7 @@ function nextFromPaste() {
           >2</span
         >
         <div class="min-w-0 flex-1">
-          <p class="font-medium">Click “Create API Key”, copy it</p>
+          <p class="font-medium">Click "Create API Key", copy it</p>
           <p class="mt-0.5 text-ink-muted">
             Starts with <code class="text-[10px]">gsk_</code>. Treat it like a
             password.
@@ -111,12 +111,15 @@ function nextFromPaste() {
         >
         <div class="min-w-0 flex-1">
           <p class="font-medium">Paste here and connect</p>
+          <label for="groq-key-input" class="sr-only">Groq API key</label>
           <input
+            id="groq-key-input"
             v-model="localKey"
             type="password"
             autocomplete="off"
-            placeholder="gsk_…"
+            placeholder="gsk_..."
             class="input-field mt-2"
+            spellcheck="false"
             @focus="step = 3"
             @update:model-value="emit('update:modelValue', String($event))"
           />
@@ -141,7 +144,7 @@ function nextFromPaste() {
       >
         Run a small model in this browser
       </button>
-      (WebGPU · first load downloads weights).
+      (WebGPU, first load downloads weights).
     </p>
   </div>
 </template>

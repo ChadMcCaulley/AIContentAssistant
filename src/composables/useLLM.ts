@@ -9,6 +9,7 @@ import {
 } from '../config/demo'
 import type { ChatApiMessage } from '../types'
 import { useWebLLM, DEFAULT_BROWSER_MODEL } from './useWebLLM'
+import { isAbortError } from '../utils/llmErrors'
 
 const API_KEY_KEY = 'aca:apiKey'
 const PROVIDER_KEY = 'aca:providerId'
@@ -24,6 +25,15 @@ export class LLMError extends Error {
   }
 }
 
+export class LLMCancelledError extends Error {
+  partial: string
+  constructor(partial = '') {
+    super('Generation stopped')
+    this.name = 'LLMCancelledError'
+    this.partial = partial
+  }
+}
+
 export function useLLM() {
   const isLoading = ref(false)
   const error = ref<string | null>(null)
@@ -34,10 +44,16 @@ export function useLLM() {
   /** User-provided key only (localStorage) */
   const getStoredApiKey = () => localStorage.getItem(API_KEY_KEY) || ''
 
-  /** Resolved key: user key, else shared demo key */
-  const getApiKey = () => getStoredApiKey() || DEMO_API_KEY
+  /** Resolved key: user key, else host demo key (only for the demo provider). */
+  const getApiKey = () => {
+    const stored = getStoredApiKey()
+    if (stored) return stored
+    if (hasDemoKey && getProviderId() === DEMO_PROVIDER_ID) return DEMO_API_KEY
+    return ''
+  }
 
-  const isUsingDemoKey = () => !getStoredApiKey() && hasDemoKey
+  const isUsingDemoKey = () =>
+    !getStoredApiKey() && hasDemoKey && getProviderId() === DEMO_PROVIDER_ID
 
   const setApiKey = (key: string) => {
     const trimmed = key.trim()
@@ -83,6 +99,8 @@ export function useLLM() {
     max_tokens?: number
     extraHeaders?: Record<string, string>
     onChunk?: (delta: string) => void
+    /** When false, empty keys are allowed (Ollama / local proxies). Default true. */
+    requireApiKey?: boolean
   }): Promise<string> {
     isLoading.value = true
     error.value = null
@@ -108,11 +126,8 @@ export function useLLM() {
           })
           return full
         } catch (err: unknown) {
-          if (
-            (err instanceof DOMException || err instanceof Error) &&
-            err.name === 'AbortError'
-          ) {
-            return full
+          if (isAbortError(err)) {
+            throw new LLMCancelledError(full)
           }
           const message =
             err instanceof Error
@@ -136,7 +151,8 @@ export function useLLM() {
         throw new LLMError(msg)
       }
 
-      if (!options.apiKey?.trim()) {
+      const requireKey = options.requireApiKey !== false
+      if (requireKey && !options.apiKey?.trim()) {
         const msg =
           'An API key is required for this cloud provider. Use Browser AI (no key), or create a free Groq key in Settings.'
         error.value = msg
@@ -147,7 +163,9 @@ export function useLLM() {
         'Content-Type': 'application/json',
         ...options.extraHeaders,
       }
-      headers.Authorization = `Bearer ${options.apiKey}`
+      if (options.apiKey?.trim()) {
+        headers.Authorization = `Bearer ${options.apiKey}`
+      }
 
       const res = await fetch(
         `${options.baseURL.replace(/\/$/, '')}/chat/completions`,
@@ -221,11 +239,10 @@ export function useLLM() {
       }
       return full
     } catch (err: unknown) {
-      if (
-        (err instanceof DOMException || err instanceof Error) &&
-        err.name === 'AbortError'
-      ) {
-        return full
+      if (isAbortError(err) || err instanceof LLMCancelledError) {
+        throw err instanceof LLMCancelledError
+          ? err
+          : new LLMCancelledError(full)
       }
       if (err instanceof LLMError) {
         error.value = err.message
@@ -233,7 +250,7 @@ export function useLLM() {
       }
       if (err instanceof TypeError) {
         const message =
-          'Network error — check the base URL, that the server is running, and CORS (local tools may need OLLAMA_ORIGINS=* or a proxy).'
+          'Network error -- check the base URL, that the server is running, and CORS (local tools may need OLLAMA_ORIGINS=* or a proxy).'
         error.value = message
         throw new LLMError(message)
       }

@@ -11,7 +11,7 @@ export const MODE_STARTERS: Record<ContentMode, { label: string; prompt: string 
     {
       label: 'Rewrite clearer',
       prompt:
-        'Rewrite this more clearly and confidently (I’ll paste the draft next). First, tell me what makes weak product copy fail.',
+        'Rewrite this more clearly and confidently (I will paste the draft next). First, tell me what makes weak product copy fail.',
     },
     {
       label: 'Content plan',
@@ -27,7 +27,7 @@ export const MODE_STARTERS: Record<ContentMode, { label: string; prompt: string 
     {
       label: 'SEO how-to',
       prompt:
-        'Write a practical blog post: “How to evaluate AI writing tools for a content team” — audience: marketing leads, ~1000 words.',
+        'Write a practical blog post: "How to evaluate AI writing tools for a content team" -- audience: marketing leads, ~1000 words.',
     },
   ],
   linkedin: [
@@ -39,14 +39,14 @@ export const MODE_STARTERS: Record<ContentMode, { label: string; prompt: string 
     {
       label: 'Contrarian take',
       prompt:
-        'Hot take for LinkedIn: most “AI content strategies” fail because teams automate noise. Make it human and discussion-worthy.',
+        'Hot take for LinkedIn: most "AI content strategies" fail because teams automate noise. Make it human and discussion-worthy.',
     },
   ],
   twitter: [
     {
       label: 'Demo-to-convert',
       prompt:
-        'Most AI product demos fail to convert. Here’s the pattern and how to fix it.',
+        'Most AI product demos fail to convert. Here is the pattern and how to fix it.',
     },
     {
       label: 'Thread: habits',

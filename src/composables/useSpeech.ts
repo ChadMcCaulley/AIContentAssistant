@@ -7,7 +7,10 @@ type SpeechRecognitionLike = {
   start: () => void
   stop: () => void
   abort: () => void
-  onresult: ((ev: { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null
+  onresult: ((ev: {
+    resultIndex?: number
+    results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }>
+  }) => void) | null
   onerror: ((ev: { error: string }) => void) | null
   onend: (() => void) | null
 }
@@ -59,14 +62,15 @@ export function useSpeech() {
 
     recognition.onresult = (ev) => {
       let interim = ''
-      let finalText = ''
-      for (let i = 0; i < ev.results.length; i++) {
+      let newFinal = ''
+      const startAt = typeof ev.resultIndex === 'number' ? ev.resultIndex : 0
+      for (let i = startAt; i < ev.results.length; i++) {
         const r = ev.results[i]
-        if (r.isFinal) finalText += r[0].transcript
+        if (r.isFinal) newFinal += r[0].transcript
         else interim += r[0].transcript
       }
-      if (finalText) onTranscript(finalText, true)
-      else if (interim) onTranscript(interim, false)
+      if (newFinal) onTranscript(newFinal, true)
+      if (interim) onTranscript(interim, false)
     }
 
     recognition.onerror = (ev) => {

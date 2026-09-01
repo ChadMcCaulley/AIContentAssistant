@@ -1,5 +1,9 @@
 /** Lighter models to suggest when free-tier rate limits hit */
 export const FALLBACK_MODELS: Record<string, { id: string; label: string }> = {
+  'Llama-3.2-1B-Instruct-q4f16_1-MLC': {
+    id: 'SmolLM2-360M-Instruct-q4f16_1-MLC',
+    label: 'SmolLM2 360M',
+  },
   'llama-3.3-70b-versatile': {
     id: 'llama-3.1-8b-instant',
     label: 'Llama 3.1 8B Instant',

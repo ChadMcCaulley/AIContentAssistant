@@ -7,7 +7,7 @@
  *   VITE_DEMO_MODEL=llama-3.1-8b-instant
  *
  * Visitors are encouraged to replace this with their own free key.
- * Never commit real keys — use env only.
+ * Never commit real keys -- use env only.
  */
 
 export const DEMO_API_KEY = (import.meta.env.VITE_DEMO_API_KEY as string | undefined)?.trim() || ''
@@ -22,4 +22,4 @@ export const DEMO_BASE_URL =
 export const hasDemoKey = Boolean(DEMO_API_KEY)
 
 export const DEMO_NOTICE =
-  'A shared demo key is active so you can try the app immediately. Free tiers are limited — add your own free Groq key in Settings for better reliability and rate limits.'
+  'A shared demo key is active so you can try the app immediately. Free tiers are limited -- add your own free Groq key in Settings for better reliability and rate limits.'

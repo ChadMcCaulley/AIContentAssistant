@@ -6,7 +6,7 @@ export function messagesToMarkdown(
   options?: { title?: string; modeLabel?: string },
 ): string {
   const title = options?.title ?? 'AI Content Assistant'
-  const mode = options?.modeLabel ? ` · ${options.modeLabel}` : ''
+  const mode = options?.modeLabel ? ` \u00B7 ${options.modeLabel}` : ''
   const date = new Date().toISOString().slice(0, 10)
 
   const lines = [
@@ -53,7 +53,7 @@ export function exportConversationMarkdown(
 export function shareOnX(text: string): void {
   const max = 260
   let body = text.trim()
-  if (body.length > max) body = body.slice(0, max - 1) + '…'
+  if (body.length > max) body = body.slice(0, max - 1) + '...'
   const url = new URL('https://twitter.com/intent/tweet')
   url.searchParams.set('text', body)
   window.open(url.toString(), '_blank', 'noopener,noreferrer')
@@ -85,7 +85,7 @@ export async function shareOutput(content: string, channel: 'x' | 'linkedin' | '
   return {
     ok,
     message: ok
-      ? 'Copied — paste into LinkedIn'
+      ? 'Copied -- paste into LinkedIn'
       : 'Opened LinkedIn (copy failed)',
   }
 }

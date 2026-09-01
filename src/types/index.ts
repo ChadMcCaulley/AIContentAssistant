@@ -11,12 +11,31 @@ export interface Attachment {
   previewUrl?: string
 }
 
+export type MessageStatus =
+  | 'complete'
+  | 'streaming'
+  | 'cancelled'
+  | 'error'
+  | 'rate_limit'
+
+export type LlmErrorKind =
+  | 'rate_limit'
+  | 'auth'
+  | 'network'
+  | 'not_found'
+  | 'aborted'
+  | 'webgpu'
+  | 'generic'
+
 export interface Message {
   id: string
   role: Role
   content: string
   timestamp: number
   isStreaming?: boolean
+  status?: MessageStatus
+  errorKind?: LlmErrorKind
+  errorMessage?: string
   /** User-message attachments (previews; large data may be dropped from history persistence) */
   attachments?: Attachment[]
 }
@@ -59,6 +78,8 @@ export interface ProviderConfig {
   isBrowserLocal?: boolean
   /** Short help shown in Settings */
   helpText?: string
+  /** One-line label for the provider switcher */
+  tagline?: string
   /** Where users get a key / docs */
   docsUrl?: string
   keyPlaceholder?: string
@@ -85,6 +106,18 @@ export interface ContentTemplate {
 }
 
 /** Quick-fill presets for the Custom OpenAI-compatible provider */
+
+export interface ChatSession {
+  id: string
+  title: string
+  createdAt: number
+  updatedAt: number
+  messages: Message[]
+  mode?: ContentMode
+  /** When true, later upserts must not overwrite title with titleFromMessages */
+  titleUserSet?: boolean
+}
+
 export interface CustomEndpointPreset {
   id: string
   name: string

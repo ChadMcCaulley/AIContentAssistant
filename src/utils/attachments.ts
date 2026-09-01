@@ -80,7 +80,7 @@ export async function fileToAttachment(file: File): Promise<Attachment> {
 
   if (isImage) {
     if (file.size > MAX_IMAGE_BYTES) {
-      throw new Error(`Image “${file.name}” is too large (max 4 MB).`)
+      throw new Error(`Image "${file.name}" is too large (max 4 MB).`)
     }
     const data = await readAsDataURL(file)
     return {
@@ -96,13 +96,13 @@ export async function fileToAttachment(file: File): Promise<Attachment> {
 
   if (isText) {
     if (file.size > MAX_TEXT_BYTES) {
-      throw new Error(`File “${file.name}” is too large (max 200 KB for text).`)
+      throw new Error(`File "${file.name}" is too large (max 200 KB for text).`)
     }
     let text = await readAsText(file)
     if (text.length > MAX_TEXT_CHARS) {
       text =
         text.slice(0, MAX_TEXT_CHARS) +
-        `\n\n…[truncated — file exceeded ${MAX_TEXT_CHARS} characters]`
+        `\n\n...[truncated -- file exceeded ${MAX_TEXT_CHARS} characters]`
     }
     return {
       id: uid(),
@@ -115,7 +115,7 @@ export async function fileToAttachment(file: File): Promise<Attachment> {
   }
 
   throw new Error(
-    `“${file.name}” isn’t a supported type. Use images or text files (.txt, .md, .json, code, etc.).`,
+    `"${file.name}" is not a supported type. Use images or text files (.txt, .md, .json, code, etc.).`,
   )
 }
 

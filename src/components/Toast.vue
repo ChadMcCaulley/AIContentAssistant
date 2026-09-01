@@ -18,6 +18,8 @@ defineProps<{
         v-if="message"
         class="pointer-events-none fixed bottom-6 left-1/2 z-[60] -translate-x-1/2"
         role="status"
+        aria-live="polite"
+        aria-atomic="true"
       >
         <div
           class="rounded-full border border-line bg-surface-elevated px-4 py-2 text-sm font-medium text-ink shadow-glow"
